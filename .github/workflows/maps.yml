@@ -25,7 +25,7 @@ jobs:
       - name: Install pinned browser
         run: |
           python -m pip install playwright==1.56.0
-          python -m playwright install --with-deps --only-shell chromium
+          python -m playwright install --only-shell chromium
       - name: Capture and check all recommended territories
         run: python scripts/capture_maps.py
       - name: Save changed maps to main
