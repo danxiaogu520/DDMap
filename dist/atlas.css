@@ -37,28 +37,86 @@ button:focus-visible, canvas:focus-visible { outline: 2px solid var(--gold); out
 #map { display: block; width: 100%; height: 100%; cursor: grab; touch-action: none; }
 #map.pannable-country { cursor: pointer; }
 #map.dragging { cursor: grabbing; }
-.map-options {
+.map-controls {
   position: absolute;
-  display: flex;
-  gap: 1px;
   top: 14px;
   left: 14px;
-  padding: 1px;
-  border: 1px solid #92774e;
-  border-radius: 3px;
-  background: #19252d url("data/panel/fabric.webp");
-  box-shadow: 0 2px 7px #0005;
-  font: 14px var(--panel-font);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  pointer-events: none;
 }
-.map-options button {
-  min-height: 30px;
-  padding: 4px 9px;
-  border: 1px solid transparent;
+.map-controls > * { pointer-events: auto; }
+.map-options {
+  width: min(300px, calc(100vw - 20px));
+  min-width: 0;
+  margin: 0;
+  padding: 2px 6px 1px;
+  border: solid transparent;
+  border-width: 8px 10px 12px;
+  border-image: url("data/panel/dossier-shell.webp") 34 50 58 fill;
+  filter: drop-shadow(0 3px 5px #0008);
+  font: 17px/1.2 var(--panel-font);
+  text-shadow: 1px 1px 2px #000;
+  user-select: none;
+}
+.option-row {
+  display: grid;
+  grid-template-columns: 25px 1fr 124px;
+  gap: 6px;
+  align-items: center;
+  padding: 5px 0;
+}
+.option-row + .option-row { border-top: 1px solid #c6aa713d; }
+.option-row img { width: 25px; height: 25px; object-fit: contain; filter: drop-shadow(1px 1px 1px #000); }
+.segments {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  padding: 2px;
+  border: 1px solid #736044;
+  border-radius: 7px;
+  background: #0b151e;
+  box-shadow: inset 0 2px 5px #000b, 0 1px #fff1;
+  touch-action: pan-y;
+}
+.segments::before {
+  content: "";
+  position: absolute;
+  inset: 2px 50% 2px 2px;
+  pointer-events: none;
+  border-radius: 5px;
+  background: linear-gradient(#ffffff2b, transparent 48%, #0003), #23634f;
+  box-shadow: inset 0 0 0 1px #dcb46a, inset 0 2px #ffedb344, 0 1px 3px #000b;
+  transform: translateX(var(--drag, var(--position, 0%)));
+  transition: transform .24s cubic-bezier(.22,.8,.26,1), background-color .22s;
+}
+.segments:has(button:last-child[aria-pressed="true"]) { --position: 100%; }
+.segments:has(button[value="no"][aria-pressed="true"])::before { background-color: #893e37; }
+.segments.language::before { background-color: #285b87; }
+.segments.dragging::before { transition: none; }
+.segments button {
+  position: relative;
+  padding: 0;
+  height: 29px;
+  border: 0;
+  border-radius: 5px;
+  color: #b7c3ca;
   background: transparent;
+  text-shadow: 0 1px 2px #000;
+  transition: color .18s;
+  -webkit-tap-highlight-color: transparent;
 }
-.map-options button + button { border-left-color: #92774e66; }
-.map-options button:hover { color: #f8deb0; background: #ab8b5030; }
-.map-options button[aria-pressed="true"] { color: #ffdf99; background: #ad853646; border-color: #967845; }
+.segments button:lang(en) { font: 17px var(--game-en); }
+.segments button:lang(zh-CN) { font: 17px var(--game-zh); }
+.segments button:hover { color: #ffde9d; }
+.segments button[aria-pressed="true"] { color: #fff3d0; cursor: grab; }
+.segments button[aria-pressed="true"]:active { cursor: grabbing; }
+.segments button:focus-visible { outline: 2px solid #fff3b6; }
+@media (prefers-reduced-motion: reduce) {
+  .segments::before, .segments button { transition: none; }
+}
 .load-state {
   position: absolute;
   left: 50%;
@@ -333,13 +391,22 @@ button:focus-visible, canvas:focus-visible { outline: 2px solid var(--gold); out
 :root:lang(en) .country-card { font-size: 20px; }
 :root:lang(en) .country-banner { font-size: 29px; }
 
-@media (max-width: 620px) {
+@media (max-width: 700px), (max-height: 540px) {
+  .map-options { width: min(284px, calc(100vw - 20px)); padding-inline: 3px; font-size: 16px; }
+  .option-row { grid-template-columns: 23px 1fr 118px; gap: 4px; padding: 3px 0; }
+  .option-row img { width: 23px; height: 23px; }
+}
+@media (max-width: 700px) {
   .country-card { right: 10px; top: auto; bottom: 10px; width: min(380px, calc(100% - 20px)); }
-  .card-scroll { max-height: min(calc(75dvh - 20px), calc(100dvh - 40px)); padding: 6px 8px 10px; }
+  .card-scroll { max-height: min(calc(75dvh - 20px), calc(100dvh - 196px)); padding: 6px 8px 10px; }
   .country-shield { width: 92px; height: 92px; }
   .country-banner { min-height: 54px; }
   .background-dialog { width: calc(100% - 20px); }
   .reader-window { max-height: calc(100dvh - 24px); padding: 10px 11px 13px; }
   .reader-header h2 { font-size: 21px; }
   .reader-chapters { font-size: 17px; }
+}
+
+@media (max-width: 620px), (max-height: 540px) {
+  .map-controls { top: 10px; left: 10px; }
 }

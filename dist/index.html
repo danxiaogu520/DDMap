@@ -5,16 +5,40 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="《未有之梦》1444 年开局国家地图">
   <title>未有之梦 · 世界图志</title>
-  <link rel="stylesheet" href="atlas.css">
-  <script src="atlas.js?v=ruler-gender" type="module"></script>
+  <link rel="stylesheet" href="atlas.css?v=controls">
+  <script src="atlas.js?v=controls" type="module"></script>
 </head>
 <body>
   <main id="map-stage" class="stage" aria-label="国家政治地图">
     <canvas id="map" tabindex="0" aria-label="政治地图。拖动平移，滚轮或双指缩放，点击国家查看档案。键盘可用方向键平移，加减键缩放，回车查看画面中央的国家。"></canvas>
     <div id="load-state" class="load-state" role="status">正在展开地图…</div>
-    <div id="map-options" class="map-options" role="group" aria-label="地图设置">
-      <button id="mode-toggle" type="button" aria-pressed="false" disabled>仅推荐国</button>
-      <button id="language-toggle" type="button" lang="en" aria-label="Switch to English" disabled>EN</button>
+    <div class="map-controls">
+      <fieldset id="map-options" class="map-options" aria-label="地图设置" disabled>
+        <div class="option-row">
+          <img src="data/panel/globe.svg" alt="">
+          <span id="language-label" data-i18n="language">语言</span>
+          <div class="segments language" role="group" aria-labelledby="language-label">
+            <button type="button" name="language" value="zh" aria-pressed="true" lang="zh-CN">中文</button>
+            <button type="button" name="language" value="en" aria-pressed="false" lang="en">English</button>
+          </div>
+        </div>
+        <div class="option-row">
+          <img src="data/panel/ruler.webp" alt="">
+          <span id="mode-label" data-i18n="mode">只显示推荐国</span>
+          <div class="segments" role="group" aria-labelledby="mode-label">
+            <button type="button" name="recommended" value="yes" aria-pressed="false" data-i18n="yes">是</button>
+            <button type="button" name="recommended" value="no" aria-pressed="true" data-i18n="no">否</button>
+          </div>
+        </div>
+        <div class="option-row">
+          <img src="data/panel/visibility.svg" alt="">
+          <span id="names-label" data-i18n="hideNames">隐藏国家名字</span>
+          <div class="segments" role="group" aria-labelledby="names-label">
+            <button type="button" name="hideNames" value="yes" aria-pressed="false" data-i18n="yes">是</button>
+            <button type="button" name="hideNames" value="no" aria-pressed="true" data-i18n="no">否</button>
+          </div>
+        </div>
+      </fieldset>
     </div>
 
     <aside id="country-card" class="country-card" aria-label="国家档案" hidden>

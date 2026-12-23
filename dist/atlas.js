@@ -3,6 +3,7 @@ const canvas = byId('map');
 const context = canvas.getContext('2d');
 const stage = byId('map-stage');
 const card = byId('country-card');
+const options = byId('map-options');
 const backgroundDialog = byId('background-dialog');
 const loadState = byId('load-state');
 const hitTest = document.createElement('canvas').getContext('2d');
@@ -12,7 +13,8 @@ const pointers = new Map();
 const backgroundHeadings = new Set(['往昔', '现状', 'The Past', 'The Present', 'Past', 'Present', 'Current Situation']);
 const copy = {
   zh: {
-    title: '未有之梦 · 世界图志', map: '国家政治地图', settings: '地图设置', mode: '仅推荐国',
+    title: '未有之梦 · 世界图志', map: '国家政治地图', settings: '地图设置',
+    language: '语言', mode: '只显示推荐国', hideNames: '隐藏国家名字', yes: '是', no: '否',
     help: '政治地图。拖动平移，滚轮或双指缩放，点击国家查看档案。键盘可用方向键平移，加减键缩放，回车查看画面中央的国家。',
     loading: '正在展开地图…', error: '地图加载失败，请通过本地预览服务器打开。',
     card: '国家档案', close: '关闭国家档案', capital: '首都', religion: '国教', culture: '主流文化',
@@ -24,7 +26,7 @@ const copy = {
   },
   en: {
     title: 'The Dream yet to be Dreamed · World Atlas', map: 'Political Map', settings: 'Map settings',
-    mode: 'Recommended Only',
+    language: 'Language', mode: 'Recommended only', hideNames: 'Hide country names', yes: 'Yes', no: 'No',
     help: 'Political map. Drag to pan, scroll or pinch to zoom, and select a country to open its dossier. Use the arrow keys to pan, plus and minus to zoom, and Enter to select the country at the center.',
     loading: 'Loading map…', error: 'The map could not load. Open it through the local preview server.',
     card: 'Country Dossier', close: 'Close country dossier', capital: 'Capital', religion: 'State Religion',
@@ -44,6 +46,7 @@ try {
   // Language switching still works when storage is unavailable.
 }
 let recommendedOnly = false;
+let hideNames = false;
 let atlas, relief, land, neutralProvinces, activeCountries, countriesByArea, countriesByTag;
 let canvasFont;
 let labelFontsReady = false;
@@ -82,18 +85,15 @@ function updateLanguage() {
   stage.setAttribute('aria-label', words.map);
   canvas.setAttribute('aria-label', words.help);
   card.setAttribute('aria-label', words.card);
-  byId('map-options').setAttribute('aria-label', words.settings);
+  options.setAttribute('aria-label', words.settings);
+  markOption('language', language);
+
   const close = byId('close-card');
   close.setAttribute('aria-label', words.close);
   close.title = words.close;
   const closeBackground = byId('close-background');
   closeBackground.setAttribute('aria-label', words.closeBackground);
   closeBackground.title = words.closeBackground;
-  byId('mode-toggle').textContent = words.mode;
-  const languageButton = byId('language-toggle');
-  languageButton.textContent = language === 'zh' ? 'EN' : '中文';
-  languageButton.lang = language === 'zh' ? 'en' : 'zh-CN';
-  languageButton.setAttribute('aria-label', language === 'zh' ? 'Switch to English' : '切换到中文');
   for (const node of document.querySelectorAll('[data-i18n]')) node.textContent = words[node.dataset.i18n];
   if (atlas) selectCountry(selected);
   else loadState.textContent = words.loading;
@@ -102,7 +102,6 @@ function updateLanguage() {
 function applyMapMode() {
   activeCountries = recommendedOnly ? atlas.countries.filter((country) => country.recommended) : atlas.countries;
   countriesByArea = activeCountries.slice().sort((a, b) => b.area - a.area);
-  byId('mode-toggle').setAttribute('aria-pressed', recommendedOnly);
   if (recommendedOnly && selected && !selected.recommended) selectCountry(null);
   setHover(null);
   scheduleDraw();
@@ -135,7 +134,7 @@ function draw() {
     if (selected) paintCountry(selected, '#ffd48d20', '#f5d49a', 1.6);
     context.restore();
   }
-  drawLabels(x, y);
+  if (!hideNames) drawLabels(x, y);
 }
 
 function drawCachedTerrain(left, top, scale) {
@@ -307,6 +306,27 @@ function centerOn(px, py, scale, targetX = width / 2, targetY = height / 2) {
   keepMapInView();
   setHover(null);
   scheduleDraw();
+}
+
+// Used by the offline screenshot job on a fresh page. Export only the map canvas.
+export async function captureRecommendedMap(cx, cy, scale) {
+  selectCountry(null);
+  chooseOption(options.querySelector('[name="recommended"][value="yes"]'));
+  chooseOption(options.querySelector('[name="hideNames"][value="yes"]'));
+  // Render independently of any pixels cached for the preceding view.
+  terrainCache = undefined;
+  centerOn(cx, cy, scale);
+  await new Promise(requestAnimationFrame);
+
+  // Check whole territories, including islands, against the actual rendered view.
+  const covered = activeCountries.filter(({ bounds: [x, y, w, h] }) =>
+    view.x + x * scale >= 2 && view.y + y * scale >= 2 &&
+    view.x + (x + w) * scale <= width - 2 && view.y + (y + h) * scale <= height - 2);
+  return {
+    tags: activeCountries.map(country => country.tag),
+    covered: covered.map(country => country.tag),
+    png: canvas.toDataURL('image/png'),
+  };
 }
 
 function resetView() {
@@ -539,24 +559,75 @@ function endPointer(event) {
   canvas.classList.remove('dragging');
 }
 
-function bind() {
-  const modeButton = byId('mode-toggle');
-  modeButton.disabled = false;
-  modeButton.addEventListener('click', () => {
-    recommendedOnly = !recommendedOnly;
-    applyMapMode();
-  });
-  const languageButton = byId('language-toggle');
-  languageButton.disabled = false;
-  languageButton.addEventListener('click', () => {
-    language = language === 'zh' ? 'en' : 'zh';
+function markOption(name, value) {
+  for (const button of options.querySelectorAll('button[name="' + name + '"]')) {
+    button.setAttribute('aria-pressed', button.value === value);
+  }
+}
+
+function chooseOption(button) {
+  if (button.getAttribute('aria-pressed') === 'true') return;
+  const { name, value } = button;
+  if (name === 'language') {
+    language = value;
     try {
       localStorage.setItem('dd-language', language);
     } catch {
       // Storage is optional.
     }
     updateLanguage();
+  } else if (name === 'recommended') {
+    recommendedOnly = value === 'yes';
+    markOption(name, value);
+    applyMapMode();
+  } else if (name === 'hideNames') {
+    hideNames = value === 'yes';
+    markOption(name, value);
+    scheduleDraw();
+  }
+}
+
+function bindSegments(track) {
+  const [left, right] = track.children;
+  track.addEventListener('click', event => {
+    if (event.target.matches('button')) chooseOption(event.target);
   });
+  track.addEventListener('keydown', event => {
+    if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+    event.preventDefault();
+    const button = event.key === 'ArrowLeft' ? left : right;
+    button.focus();
+    chooseOption(button);
+  });
+
+  // Capture only the active block so tapping the other side remains a normal click.
+  let startX, startPosition;
+  track.addEventListener('pointerdown', event => {
+    if (!event.isPrimary || event.button !== 0 || !event.target.matches('[aria-pressed="true"]')) return;
+    startX = event.clientX;
+    startPosition = event.target === left ? 0 : 100;
+    track.setPointerCapture(event.pointerId);
+  });
+  function position(event) {
+    return startPosition + (event.clientX - startX) * 100 / left.getBoundingClientRect().width;
+  }
+  track.addEventListener('pointermove', event => {
+    if (!track.hasPointerCapture(event.pointerId)) return;
+    track.style.setProperty('--drag', Math.max(0, Math.min(100, position(event))) + '%');
+    track.classList.add('dragging');
+  });
+  track.addEventListener('pointerup', event => {
+    if (track.hasPointerCapture(event.pointerId)) chooseOption(position(event) >= 50 ? right : left);
+  });
+  track.addEventListener('lostpointercapture', () => {
+    track.style.removeProperty('--drag');
+    track.classList.remove('dragging');
+  });
+}
+
+function bind() {
+  options.disabled = false;
+  options.querySelectorAll('.segments').forEach(bindSegments);
   canvas.addEventListener('wheel', (event) => {
     event.preventDefault();
     zoom(Math.exp(-Math.max(-160, Math.min(160, event.deltaY)) * .0022), event.offsetX, event.offsetY);
